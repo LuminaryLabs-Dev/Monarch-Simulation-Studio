@@ -17,9 +17,7 @@ test("Monarch files are parsed as data, never executed", () => {
 });
 
 test("dataset normalization retains source provenance and numeric summaries", () => {
-  const result = buildDataset([
-    { fileName: "observations.json", content: JSON.stringify([{ tick: 0, value: 10 }, { tick: 1, value: 20 }]) }
-  ]);
+  const result = buildDataset([{ fileName: "observations.json", content: JSON.stringify([{ tick: 0, value: 10 }, { tick: 1, value: 20 }]) }]);
   assert.equal(result.records.length, 2);
   assert.equal(result.records[0].sourceName, "observations.json");
   assert.equal(result.fields.find(field => field.name === "value").mean, 15);
