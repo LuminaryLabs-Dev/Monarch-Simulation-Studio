@@ -97,7 +97,7 @@ async function openProject() {
     const file = await host.openProject();
     if (!file) return;
     const document = JSON.parse(file.content);
-    state.project = { ...file, document, name: document.name || document.title || document.id };
+    state.project = { ...file, document, sourceHash: await hash(file.content), name: document.name || document.title || document.id };
     setStatus("Project loaded", "success"); render(); activate("project");
   } catch (error) { setStatus(error.message, "error"); }
 }
@@ -123,11 +123,14 @@ async function importData() {
   }
   for (const item of parsed) {
     state.sources.push({ sourceId: item.sourceId, fileName: item.file.fileName, contentHash: item.hash, byteLength: new TextEncoder().encode(item.file.content).length });
-    item.records.forEach((values, index) => state.records.push({
-      recordId: String(values.id ?? values.recordId ?? `${item.sourceId}:${index + 1}`),
-      sourceId: item.sourceId, sourceName: item.file.fileName, sourceIndex: index,
-      values, contentHash: awaitHash(values)
-    }));
+    for (const [index, values] of item.records.entries()) {
+      const row = values && typeof values === "object" ? values : { value: values };
+      state.records.push({
+        recordId: String(row.id ?? row.recordId ?? `${item.sourceId}:${index + 1}`),
+        sourceId: item.sourceId, sourceName: item.file.fileName, sourceIndex: index,
+        values: row, contentHash: await hash(JSON.stringify(row))
+      });
+    }
   }
   state.fields = summarize(state.records);
   setStatus(`Imported ${parsed.reduce((sum, item) => sum + item.records.length, 0)} records`, "success");
@@ -141,7 +144,10 @@ function simpleHash(text) {
   for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619); }
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
-async function hash(text) { return simpleHash(text) + simpleHash(text.split("").reverse().join("")); }
+async function hash(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 function parseCsv(text) {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
   if (!lines.length) return [];
@@ -156,7 +162,8 @@ function summarize(records) {
   return [...map.values()].map(f=>({...f,mean:f.numericCount?f.sum/f.numericCount:null}));
 }
 async function exportDataset() {
-  const payload = { schema: "monarch.observation-dataset/1", project: state.project?.name || null, generatedAt: new Date().toISOString(), sources: state.sources, fields: state.fields, records: state.records };
+  const capturedAt = new Date().toISOString();
+  const payload = { schema: "monarch.observation-dataset/1", project: state.project ? { name: state.project.name, fileName: state.project.fileName, sourceHash: state.project.sourceHash, document: state.project.document } : null, reproducibility: { schema: "monarch.reproducibility/1", capturedAt, projectSourceHash: state.project?.sourceHash || null, inputSourceHashes: state.sources.map(source => ({ fileName: source.fileName, sha256: source.contentHash })), note: "Seed, solver and execution settings are preserved from the project document when present; this exporter does not infer missing execution settings." }, generatedAt: capturedAt, sources: state.sources, fields: state.fields, records: state.records };
   const path = await host.saveExport({ fileName: "monarch-observations.json", content: JSON.stringify(payload, null, 2) });
   if (path) setStatus("Dataset exported", "success");
 }
