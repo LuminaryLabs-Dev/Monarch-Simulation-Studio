@@ -1,37 +1,45 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
-  <title>Monarch Simulation Studio</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <aside class="sidebar">
-    <div class="brand"><div class="brand-mark">M</div><div><b>MONARCH</b><small>SIMULATION STUDIO</small></div></div>
-    <div class="workspace-label">WORKSPACE</div>
-    <div class="project-name" id="project-name">No project loaded</div>
-    <nav id="nav">
-      <button data-tab="overview" class="active">Overview</button>
-      <button data-tab="data">Structured data</button>
-      <button data-tab="schema">Field catalog</button>
-      <button data-tab="project">Monarch project</button>
-      <button data-tab="issues">Import issues</button>
-    </nav>
-    <div class="sidebar-bottom"><span class="status-dot"></span> Local workspace</div>
-  </aside>
-  <main class="main">
-    <header class="topbar"><div><span class="crumb">MONARCH /</span> <b>Simulation Studio</b></div><div class="actions"><button id="demo">Run watermill</button><button id="open-project">Open project</button><button id="run" disabled>Run project</button><button id="import-data">Import data</button><button id="export-top" class="primary">Export clean data</button></div></header>
-    <section class="workspace">
-      <div id="overview" class="view"></div>
-      <div id="data-view" class="view" hidden></div>
-      <div id="schema-view" class="view" hidden></div>
-      <div id="project-view" class="view" hidden></div>
-      <div id="issues-view" class="view" hidden></div>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<title>Monarch Simulation Studio</title>
+<link rel="stylesheet" href="styles.css">
+<header>
+  <svg viewBox="0 0 32 28" width="29" fill="currentColor" aria-hidden="true"><path d="M15 13Q9 3 1 2Q0 17 14 17M17 13Q23 3 31 2Q32 17 18 17M14 19Q3 16 6 26Q13 27 14 19M18 19Q29 16 26 26Q19 27 18 19"/></svg>
+  <strong>Monarch</strong><span>Simulation Studio</span>
+  <button id="open">Open project</button><button id="import">Import data</button>
+  <input hidden id="file" type="file">
+</header>
+<main>
+  <aside>
+    <section>
+      <h2><i>01</i>Create</h2>
+      <label>Project<select id="projects"></select></label>
+      <div id="inputs"></div>
+      <details><summary>Project source</summary><pre id="source"></pre><button id="save">Save .monarch</button></details>
     </section>
-    <footer><span id="status" data-tone="neutral">Ready</span></footer>
-  </main>
-  <script src="app.js"></script>
-</body>
+    <section>
+      <h2><i>02</i>Execute</h2>
+      <div id="settings"></div>
+      <ol id="steps"></ol>
+      <div class="row"><button id="run" class="primary">▷ &nbsp; Run</button><button id="replay">↻ &nbsp; Replay</button></div>
+      <p id="status" role="status"></p>
+    </section>
+  </aside>
+  <article>
+    <div class="row"><h2><i>03</i>Data</h2><button id="export">↓ &nbsp; Export JSON</button></div>
+    <div class="row"><h1 id="title"></h1><span id="total"></span></div>
+    <section id="plot">
+      <div class="row"><select aria-label="Measurement" id="metric"></select><select id="mode" aria-label="Graph"><option value="values">Values</option><option value="count">Count per tick</option></select></div>
+      <svg id="chart" role="img"></svg>
+    </section>
+    <div class="row"><nav><button>Records</button><button>Fields</button><button>Sources</button></nav>
+      <div class="row" id="pages"><span id="range"></span><button id="prev" aria-label="Previous page">‹</button><button id="next" aria-label="Next page">›</button></div>
+    </div>
+    <div id="table"></div>
+    <pre id="issues"></pre>
+  </article>
+</main>
+<script src="app.js"></script>
 </html>

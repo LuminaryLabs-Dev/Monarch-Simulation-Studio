@@ -50,3 +50,35 @@ test("reject arbitrary code, invalid references, units, seeds and excessive work
     d=>d.steps[1].bind.a="missing.value",d=>delete d.observe.flow.unit,d=>d.run.seed=null,d=>d.run.ticks=1001])
     await assert.rejects(variant(change));
 });
+
+const primeFile={fileName:"prime_number_gen.monarch",content:readFileSync("examples/prime_number_gen.monarch","utf8")};
+test("100 batches match an independent sieve, MCP, export and replay",async ()=>{
+  const data=await run(primeFile);
+  const composite=new Set(), expected=[];
+  for (let n=2;n<=10000;n++) {
+    if (composite.has(n)) continue;
+    expected.push([Math.ceil(n/100),n]);
+    for(let j=n*n;j<=10000;j+=n) composite.add(j);
+  }
+  assert.equal(expected.length,1229);
+  assert.deepEqual(data.records.map(({values:v})=>[v.tick,v.value]),expected);
+  assert.equal(new Set(data.records.map(r=>r.values.tick)).size,100);
+  assert.equal(new Set(data.records.map(r=>r.recordId)).size,1229);
+  assert.deepEqual(await run(primeFile),data);
+  assert.deepEqual(core.buildDataset([{fileName:"saved.json",content:JSON.stringify(data)}]),data);
+  const input=JSON.stringify({id:1,method:"tools/call",params:{name:"monarch_run",arguments:{file:"examples/"+primeFile.fileName}}});
+  const reply=spawnSync(process.execPath,["mcp-server.mjs"],{input:input+"\n",encoding:"utf8"});
+  assert.deepEqual(JSON.parse(JSON.parse(reply.stdout).result.content[0].text),data);
+});
+test("range works alone and a filtered batch may be empty",async ()=>{
+  const doc=JSON.parse(primeFile.content);
+  const execute=()=>run({...primeFile,content:JSON.stringify(doc)});
+  doc.run.ticks=2;
+  doc.defaults={start:8,batchSize:2};
+  assert.deepEqual((await execute()).records.map(r=>r.values.value),[11]);
+  doc.steps.pop();
+  doc.outputs.prime="candidates.value";
+  assert.deepEqual((await execute()).records.map(r=>r.values.value),[8,9,10,11]);
+  doc.defaults.batchSize=0;
+  await assert.rejects(execute,/batch size/);
+});

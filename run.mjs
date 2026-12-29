@@ -3,7 +3,21 @@ import {parseNexusDocument} from "nexusengine/domains/runtime/sequence";
 import core from "./data-core.js";
 import pkg from "./package.json" with {type:"json"};
 
+function isPrime(n) {
+  if (!Number.isInteger(n) || Math.abs(n)>1e6) throw Error("Expected integers within ±1,000,000");
+  for (let d=2;d*d<=n;d++) if (n%d===0) return false;
+  return n>=2;
+}
 const operations = new Map([
+  ["range", {inputs:{start:"number",size:"number",tick:"number"},outputs:{value:"array"},
+    execute({start,size,tick}) {
+      const first=start+(tick-1)*size;
+      if (![start,size,tick,first,first+size-1].every(Number.isSafeInteger) || tick<1 || size<1 || size>1000)
+        throw Error("Expected integer start, positive tick and batch size 1 to 1000");
+      return {value:Array.from({length:size},(_,i)=>first+i)};
+    }}],
+  ["filterPrimes", {inputs:{values:"array"},outputs:{value:"array"},
+    execute:({values})=>({value:values.filter(isPrime)})}],
   ["multiply", {inputs:{a:"number", b:"number"}, execute:({a,b}) => ({value:a*b})}],
   ["sample", {inputs:{mean:"number", seed:"string"}, execute:({mean}, {random}) => ({value:mean*(0.95+random.next()/10)})}]
 ]);
@@ -13,8 +27,13 @@ function resolve(id) {
   return {id, version:"1", pure:true, outputs:{value:"number"}, ...op};
 }
 
-export async function run({fileName,content}) {
-  const doc = parseNexusDocument(content);
+export function project(file) {
+  const document=parseNexusDocument(file.content);
+  return {name:document.name || document.id,document,fileName:file.fileName,sourceHash:core.sha256(file.content)};
+}
+export async function run(file) {
+  const info=project(file);
+  const doc=info.document;
   const {seed,ticks} = doc.run ?? {};
   const metrics = Object.entries(doc.observe ?? {});
   if (!Number.isSafeInteger(seed) || !Number.isInteger(ticks) || ticks<1 || ticks>1000)
@@ -39,16 +58,16 @@ export async function run({fileName,content}) {
     if (Object.hasOwn(doc.inputs,"tick")) input.tick = tick;
     const output = await factory.run(input);
     for (const [metric,{entity,unit}] of metrics) {
-      const value = output[metric];
-      if (!Number.isFinite(value)) throw Error("Invalid observation " + metric);
-      rows.push({tick,entity,metric,value,unit});
+      const result=output[metric], batch=Array.isArray(result);
+      for (const value of batch ? result : [result]) {
+        if (!Number.isFinite(value)) throw Error("Invalid observation " + metric);
+        if (rows.length>=50000) throw Error("Reduce ticks or batch size to stay within 50,000 observations");
+        rows.push({tick,entity,metric,value,unit});
+      }
     }
   }
-  const data = core.buildDataset([{fileName,content}]);
-  const source = data.sources[0];
-  const records = core.flattenRecords(rows,source);
-  return {schema:"monarch.observation-dataset/1", project:{name:doc.id,document:doc,fileName,sourceHash:source.contentHash},
-    sources:[source], records, fields:core.summarize(records), errors:[],
+  const source=core.sourceOf(file);
+  return core.dataset(core.flattenRecords(rows,source),[source],[],{project:info,
     reproducibility:{schema:"monarch.reproducibility/1",engine:pkg.dependencies.nexusengine,operations:"1",
-      seed,ticks,delta,sourceText:content,observationsHash:core.sha256(JSON.stringify(rows))}};
+      seed,ticks,delta,sourceText:file.content,observationsHash:core.sha256(JSON.stringify(rows))}});
 }

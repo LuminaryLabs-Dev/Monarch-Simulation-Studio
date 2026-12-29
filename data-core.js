@@ -33,14 +33,19 @@ function coerce(value) {
   return trimmed;
 }
 
-function parseInput(file) {
+function parseInput(file, recordsPath) {
   const ext = file.fileName.toLowerCase().split(".").pop();
   if (ext === "csv") return { kind: "observations", records: parseCsv(file.content) };
   if (ext === "ndjson") return { kind: "observations", records: file.content.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)) };
   const parsed = JSON.parse(file.content);
   if (ext === "monarch" || ext === "nexus") return { kind: "project", document: parsed };
+  if (recordsPath) {
+    const records = recordsPath.split(".").reduce((obj,key)=>obj?.[key],parsed);
+    if (!Array.isArray(records)) throw Error("Missing observation array");
+    return {kind:"observations",records:parsed.schema===schema ? records.map(r=>r.values) : records};
+  }
   if (Array.isArray(parsed)) return { kind: "observations", records: parsed };
-  if (parsed.schema === "monarch.observation-dataset/1") return { kind: "observations", records: parsed.records.map(r => r.values) };
+  if (parsed.schema === schema) return {kind:"observations",records:parsed.records.map(r=>r.values), saved:parsed};
   if (Array.isArray(parsed.records)) return { kind: "observations", records: parsed.records };
   if (Array.isArray(parsed.observations)) return { kind: "observations", records: parsed.observations };
   return { kind: "document", document: parsed };
@@ -83,29 +88,34 @@ function summarize(records) {
   }));
 }
 
-function buildDataset(files) {
-  const datasets = [];
-  const projects = [], sources = [];
-  const errors = [];
+const schema = "monarch.observation-dataset/1";
+function sourceOf({fileName,content}) {
+  return {sourceId:sha256(fileName+"\n"+content).slice(0,16),fileName,
+    contentHash:sha256(content),byteLength:new TextEncoder().encode(content).length};
+}
+function dataset(records,sources,errors=[],extra={}) {
+  return {schema,records,sources,fields:summarize(records),errors,...extra};
+}
+function buildDataset(files,recordsPath) {
+  const records=[], sources=[], errors=[], projects=[];
   for (const file of files) {
     try {
-      const parsed = parseInput(file);
-      const sourceId = sha256(file.fileName + "\n" + file.content).slice(0, 16);
-      const source = { sourceId, fileName: file.fileName, contentHash: sha256(file.content), byteLength: new TextEncoder().encode(file.content).length };
+      const {kind,document,records:rows,saved}=parseInput(file,recordsPath);
+      if (saved && files.length===1) {
+        if (!Array.isArray(saved.sources) || !saved.records.every(r=>r.values && typeof r.values==="object" && typeof r.contentHash==="string"))
+          throw Error("Invalid observation records");
+        return dataset(saved.records,saved.sources,saved.errors,{project:saved.project,reproducibility:saved.reproducibility});
+      }
+      const source=sourceOf(file);
       sources.push(source);
-      if (parsed.kind === "project") projects.push({ source, document: parsed.document });
-      else if (parsed.kind === "observations") datasets.push(...flattenRecords(parsed.records, source));
-      else errors.push({ fileName: file.fileName, message: "JSON document is not a recognized observation collection." });
+      if (kind==="project") projects.push({document,source});
+      else if (rows) for (const row of flattenRecords(rows,source)) records.push(row);
+      else throw Error("Expected an observation collection");
     } catch (error) {
-      errors.push({ fileName: file.fileName, message: error.message });
+      errors.push({fileName:file.fileName,message:error.message});
     }
   }
-  return {
-    projects, sources,
-    records: datasets,
-    fields: summarize(datasets),
-    errors
-  };
+  return dataset(records,sources,errors,{projects});
 }
 
-module.exports = { sha256, parseCsv, parseInput, flattenRecords, summarize, buildDataset };
+module.exports = {sha256,parseCsv,parseInput,flattenRecords,summarize,sourceOf,dataset,buildDataset};

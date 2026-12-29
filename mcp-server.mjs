@@ -6,7 +6,7 @@ import core from "./data-core.js";
 import {run} from "./run.mjs";
 
 const root = await realpath(process.env.MONARCH_WORKSPACE || process.cwd());
-const hash = core.sha256;
+
 const send = message => process.stdout.write(JSON.stringify(message) + "\n");
 
 async function workspaceFiles() {
@@ -19,26 +19,26 @@ async function readText(file) {
   return readFile(full, "utf8");
 }
 async function inspectProject({ file }) {
-  const document = JSON.parse(await readText(file));
-  return { file, hash: hash(JSON.stringify(document)), topLevelKeys: Object.keys(document), document };
+  const content = await readText(file);
+  const document = JSON.parse(content);
+  return { file, hash: core.sha256(content), topLevelKeys: Object.keys(document), document };
 }
 async function listWorkspace() {
   return { root, files: await workspaceFiles() };
 }
 async function summarizeDataset({ file, recordsPath }) {
-  const data = JSON.parse(await readText(file));
-  const records = recordsPath ? recordsPath.split(".").reduce((value, key) => value?.[key], data) : Array.isArray(data) ? data : data.records || data.observations;
-  if (!Array.isArray(records)) throw new Error("No observation array found");
-  const rows = data.schema === "monarch.observation-dataset/1" ? records : records.map(values=>({values}));
-  const fields = Object.fromEntries(core.summarize(rows).map(field=>[field.name,field]));
-  return { file, recordCount: records.length, fields, sourceHash: hash(JSON.stringify(data)) };
+  const content=await readText(file);
+  const data=core.buildDataset([{fileName:file,content}],recordsPath);
+  if (!data.records.length && (data.errors.length || data.projects?.length)) throw Error(data.errors[0]?.message || "Expected data");
+  const fields=Object.fromEntries(data.fields.map(field=>[field.name,field]));
+  return {file,recordCount:data.records.length,fields,sourceHash:core.sha256(content)};
 }
 
 const tools = [
   { name:"monarch_run", description:"Run a prepared workspace .monarch or .nexus sequence and return its observation dataset.", inputSchema:{type:"object",properties:{file:{type:"string"}},required:["file"],additionalProperties:false}},
   { name: "monarch_workspace_list", description: "List files in the configured Monarch workspace.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "monarch_project_inspect", description: "Read and inspect a JSON .monarch or .nexus project file. Does not execute project content.", inputSchema: { type: "object", properties: { file: { type: "string" } }, required: ["file"], additionalProperties: false } },
-  { name: "monarch_dataset_summarize", description: "Summarize a JSON observation dataset and return typed field counts and numeric ranges.", inputSchema: { type: "object", properties: { file: { type: "string" }, recordsPath: { type: "string" } }, required: ["file"], additionalProperties: false } }
+  { name: "monarch_dataset_summarize", description: "Summarize a JSON, CSV or NDJSON observation dataset and return typed field counts and numeric ranges.", inputSchema: { type: "object", properties: { file: { type: "string" }, recordsPath: { type: "string" } }, required: ["file"], additionalProperties: false } }
 ];
 
 async function callTool(name, args) {
@@ -62,7 +62,7 @@ rl.on("line", async line => {
       send({ jsonrpc: "2.0", id: request.id, result: { tools } });
     } else if (request.method === "tools/call") {
       const result = await callTool(request.params.name, request.params.arguments || {});
-      send({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } });
+      send({ jsonrpc: "2.0", id: request.id, result: { content: [{ type: "text", text: JSON.stringify(result) }] } });
     } else if (request.id !== undefined) {
       send({ jsonrpc: "2.0", id: request.id, error: { code: -32601, message: "Method not found" } });
     }

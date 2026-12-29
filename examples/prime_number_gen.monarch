@@ -1,0 +1,14 @@
+{
+  "id": "prime_number_gen",
+  "name": "Prime numbers",
+  "version": "1",
+  "inputs": {"tick":"number", "start":"number", "batchSize":"number"},
+  "defaults": {"start":1, "batchSize":100},
+  "steps": [
+    {"id":"candidates","use":"range","version":"1","bind":{"tick":"input.tick","start":"input.start","size":"input.batchSize"}},
+    {"id":"primes","use":"filterPrimes","version":"1","bind":{"values":"candidates.value"}}
+  ],
+  "outputs": {"prime":"primes.value"},
+  "observe": {"prime":{"entity":"sequence","unit":"integer"}},
+  "run": {"ticks":100,"seed":0}
+}

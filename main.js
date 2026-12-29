@@ -10,7 +10,7 @@ function createWindow() {
     height: 940,
     minWidth: 1080,
     minHeight: 700,
-    backgroundColor: "#0b1018",
+    backgroundColor: "#101316",
     title: "Monarch Simulation Studio",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -22,38 +22,11 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, "dist", "index.html"));
 }
 
-ipcMain.handle("monarch:open-project", async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
-    properties: ["openFile"],
-    filters: [{ name: "Monarch projects", extensions: ["monarch", "nexus", "json"] }]
-  });
-  if (result.canceled || !result.filePaths[0]) return null;
-  const filePath = result.filePaths[0];
-  const content = await fs.readFile(filePath, "utf8");
-  return { filePath, fileName: path.basename(filePath), content };
-});
-
-ipcMain.handle("monarch:open-data", async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
-    properties: ["openFile", "multiSelections"],
-    filters: [
-      { name: "Simulation data", extensions: ["json", "csv", "ndjson"] },
-      { name: "All files", extensions: ["*"] }
-    ]
-  });
-  if (result.canceled) return [];
-  return Promise.all(result.filePaths.map(async filePath => ({
-    filePath,
-    fileName: path.basename(filePath),
-    content: await fs.readFile(filePath, "utf8")
-  })));
-});
-
 ipcMain.handle("monarch:save-export", async (_event, payload) => {
   if (!payload || typeof payload.content !== "string") throw new Error("Invalid export payload");
   const result = await dialog.showSaveDialog(mainWindow, {
-    defaultPath: payload.fileName || "monarch-export.json",
-    filters: [{ name: "JSON", extensions: ["json"] }]
+    defaultPath: path.basename(payload.fileName),
+    filters: [{ name: "Studio files", extensions: [payload.fileName.endsWith(".monarch") ? "monarch" : "json"] }]
   });
   if (result.canceled || !result.filePath) return null;
   await fs.writeFile(result.filePath, payload.content, "utf8");
