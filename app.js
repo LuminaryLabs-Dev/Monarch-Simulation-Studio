@@ -17,10 +17,6 @@ const demo = [
 function setStatus(text, tone = "neutral") { $("#status").textContent = text; $("#status").dataset.tone = tone; }
 function render() {
   $("#project-name").textContent = state.project?.name || state.project?.id || "No project loaded";
-  $("#record-count").textContent = state.records.length.toLocaleString();
-  $("#field-count").textContent = state.fields.length.toLocaleString();
-  $("#source-count").textContent = state.sources.length.toLocaleString();
-  $("#error-count").textContent = state.errors.length.toLocaleString();
   renderOverview();
   renderData();
   renderSchema();
