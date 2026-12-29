@@ -8,12 +8,19 @@
     "start": "electron .",
     "mcp": "node mcp-server.mjs",
     "check": "node --check main.js && node --check preload.js && node --check app.js && node --check data-core.js && node --check mcp-server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node build.mjs",
+    "prestart": "npm run build"
   },
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.0.0",
+    "esbuild": "0.28.2"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "nexusengine": "https://codeload.github.com/LuminaryLabs-Dev/NexusEngine/tar.gz/e25ad35f001c69395ddfd9cbb02b07307cbf1de5"
   }
 }

@@ -1,0 +1,19 @@
+{
+  "id": "watermill",
+  "version": "1",
+  "inputs": {"seed":"string", "flow":"number", "head":"number", "gravity":"number", "efficiency":"number"},
+  "defaults": {"flow":12, "head":2, "gravity":9.81, "efficiency":0.75},
+  "steps": [
+    {"id":"river","use":"sample","version":"1","bind":{"seed":"input.seed","mean":"input.flow"}},
+    {"id":"wheel","use":"multiply","version":"1","bind":{"a":"river.value","b":"input.head"}},
+    {"id":"shaft","use":"multiply","version":"1","bind":{"a":"wheel.value","b":"input.gravity"}},
+    {"id":"generator","use":"multiply","version":"1","bind":{"a":"shaft.value","b":"input.efficiency"}}
+  ],
+  "outputs": {"flow":"river.value", "hydraulic":"shaft.value", "power":"generator.value"},
+  "run": {"seed":42, "ticks":60},
+  "observe": {
+    "flow":{"entity":"river","unit":"m³/s"},
+    "hydraulic":{"entity":"wheel","unit":"kW"},
+    "power":{"entity":"generator","unit":"kW"}
+  }
+}

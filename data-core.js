@@ -1,8 +1,6 @@
-const crypto = require("node:crypto");
-
-function sha256(value) {
-  return crypto.createHash("sha256").update(value).digest("hex");
-}
+const { sha256: digest } = require("@noble/hashes/sha256");
+const { bytesToHex } = require("@noble/hashes/utils");
+const sha256 = value => bytesToHex(digest(value));
 
 function parseCsv(text) {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.length);
@@ -42,6 +40,7 @@ function parseInput(file) {
   const parsed = JSON.parse(file.content);
   if (ext === "monarch" || ext === "nexus") return { kind: "project", document: parsed };
   if (Array.isArray(parsed)) return { kind: "observations", records: parsed };
+  if (parsed.schema === "monarch.observation-dataset/1") return { kind: "observations", records: parsed.records.map(r => r.values) };
   if (Array.isArray(parsed.records)) return { kind: "observations", records: parsed.records };
   if (Array.isArray(parsed.observations)) return { kind: "observations", records: parsed.observations };
   return { kind: "document", document: parsed };
@@ -49,7 +48,7 @@ function parseInput(file) {
 
 function flattenRecords(records, source) {
   return records.map((record, index) => ({
-    recordId: String(record.id ?? record.recordId ?? `${source.sourceId}:${index + 1}`),
+    recordId: String(record?.id ?? record?.recordId ?? `${source.sourceId}:${index + 1}`),
     sourceId: source.sourceId,
     sourceName: source.fileName,
     sourceIndex: index,
@@ -73,21 +72,27 @@ function summarize(records) {
       fields.set(key, entry);
     }
   }
+  // A range across unrelated units is meaningless.
+  const series = new Set(records.map(({values:v}) => JSON.stringify([v.entity,v.metric ?? v.measurement,v.unit])));
+  if (series.size > 1 && fields.has("value")) {
+    Object.assign(fields.get("value"), { min:null, max:null, sum:null });
+  }
   return [...fields.values()].map(field => ({
     ...field,
-    mean: field.numericCount ? field.sum / field.numericCount : null
+    mean: field.numericCount && field.sum !== null ? field.sum / field.numericCount : null
   }));
 }
 
 function buildDataset(files) {
   const datasets = [];
-  const projects = [];
+  const projects = [], sources = [];
   const errors = [];
   for (const file of files) {
     try {
       const parsed = parseInput(file);
       const sourceId = sha256(file.fileName + "\n" + file.content).slice(0, 16);
-      const source = { sourceId, fileName: file.fileName, contentHash: sha256(file.content), byteLength: Buffer.byteLength(file.content) };
+      const source = { sourceId, fileName: file.fileName, contentHash: sha256(file.content), byteLength: new TextEncoder().encode(file.content).length };
+      sources.push(source);
       if (parsed.kind === "project") projects.push({ source, document: parsed.document });
       else if (parsed.kind === "observations") datasets.push(...flattenRecords(parsed.records, source));
       else errors.push({ fileName: file.fileName, message: "JSON document is not a recognized observation collection." });
@@ -96,11 +101,10 @@ function buildDataset(files) {
     }
   }
   return {
-    projects,
+    projects, sources,
     records: datasets,
     fields: summarize(datasets),
-    errors,
-    generatedAt: new Date().toISOString()
+    errors
   };
 }
 

@@ -19,7 +19,7 @@ function createWindow() {
       sandbox: true
     }
   });
-  mainWindow.loadFile("index.html");
+  mainWindow.loadFile(path.join(__dirname, "dist", "index.html"));
 }
 
 ipcMain.handle("monarch:open-project", async () => {

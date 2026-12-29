@@ -1,52 +1,17 @@
 # Monarch Simulation Studio
 
-Monarch Simulation Studio is an agent-accessible desktop workspace for authoring Monarch projects and extracting simulation outputs into clean, structured, traceable data.
+Run a prepared Nexus Sequence, inspect measurements by tick and export JSON. The same code powers GitHub Pages, Electron and local MCP. Files stay on the device.
 
-## V1 scope
+## Try the workflow
 
-- Open and inspect JSON-based `.monarch` project files (the same underlying authoring format as `.nexus`).
-- Import JSON and CSV simulation observations.
-- Normalize observations into typed records with source provenance.
-- Inspect entities, events, measurements, units and time series.
-- Review seed and execution metadata when supplied by the project.
-- Export normalized datasets and a reproducibility manifest.
-- Expose read-only project and dataset tools over MCP for connected agents.
+Use Node 24 and `npm ci`. Run `npm start` for Electron or `npm run build` and serve `dist/` over HTTP. For Pages, select GitHub Actions as the Pages source. The deployment workflow tests and builds main before uploading only dist.
 
-V1 is data-first. It does not claim to be a general-purpose simulation debugger or to implement physics solvers. Simulation execution remains owned by Nexus Engine and its installed factories/providers. The runtime adapter is deliberately isolated so it can be connected to the exact pinned Engine package and factory contracts without duplicating engine behavior.
+Choose **Run watermill** for 60 ticks at 60 Hz. Inspect Structured data, choose Replay, then Export clean data. Import the exported JSON to rerun and compare the records and manifest. Open [watermill.monarch](examples/watermill.monarch) to inspect or edit a copy. Change defaults.flow from 12 to 24, open the file and run it again. At the same seed each power reading doubles. This illustrative steady-state model uses water density 1000 kg/m³, head 2 m, gravity 9.81 m/s² and efficiency 0.75. The example samples flow within 5% of its mean.
 
-## Architecture
+## Agent contract
 
-- Electron main process: secure desktop shell and native file access.
-- Renderer: data workspaces, tables, graphs and provenance inspection.
-- Shared data layer: parsing, normalization, validation, metrics and export.
-- MCP server: read-only agent access to project definitions and extracted results.
-- Nexus adapter boundary: integration point for the pinned Nexus Engine runtime and factory execution.
+A .monarch file is a JSON .nexus Sequence with run and observe metadata. Declare numeric defaults, wire typed steps and publish numeric outputs. Map each observed output to an entity and unit. Use an integer seed and 1 to 1000 ticks. The runner supplies optional input.tick (frame starting at 1) and input.seed (seed and frame joined by a colon). Nexus prepares the sequence once and runs it after each engine tick. The allowed version 1 operations are multiply(a,b) and sample(mean,seed), both returning value. Sample uses the Nexus scoped random stream. Up to 32 flat steps and 16 observations per tick are supported. Projects are data only.
 
-Renderer code has no Node integration. All file access goes through a narrow preload bridge.
+Launch `node mcp-server.mjs` from the repo with an optional MONARCH_WORKSPACE directory. Call monarch_run with `{"file":"examples/watermill.monarch"}` to receive the dataset without writing files. Other tools list the workspace, inspect projects and summarize JSON. Pages runs locally in the browser and has no server access. JSON, NDJSON and CSV imports also use the shared data core.
 
-## Run
-
-Requires Node.js 20+.
-
-```bash
-npm install
-npm start
-```
-
-## MCP
-
-Run the local read-only MCP server:
-
-```bash
-npm run mcp
-```
-
-Configure an agent host to launch `node mcp-server.mjs` with this repository as its working directory. V1 tools inspect the current workspace and query imported structured observations. They do not mutate projects or execute arbitrary code.
-
-## Project data
-
-The V1 parser accepts JSON `.monarch` / `.nexus` documents and JSON or CSV observation files. Unknown fields are preserved. Unrecognized schemas are reported rather than silently reinterpreted. No project file is executed as JavaScript.
-
-## Status
-
-V1 foundation. Engine/factory execution, broader schema migration, large-scale streaming ingestion and cross-machine bit-identical numerical replay require separate integration and qualification.
+Run `npm test` for the MCP round trip, replay, flow and seed controls, another factory and invalid inputs. The runtime is pinned to the 0.0.9 branch revision in package.json (upstream package version 0.0.8). Replay compares the observation digest on the same runtime. Hashes track content, not authenticity.
