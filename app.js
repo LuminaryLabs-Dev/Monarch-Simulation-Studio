@@ -27,6 +27,35 @@ function render() {
   renderProject();
   renderErrors();
 }
+function renderSeriesCharts() {
+  const grouped = new Map();
+  for (const record of state.records) {
+    const v = record.values || {};
+    const metric = v.metric || v.measurement || null;
+    const value = typeof v.value === "number" ? v.value : null;
+    if (!metric || value === null) continue;
+    const key = [metric, v.entity || "all entities", v.unit || "unspecified unit"].join("|");
+    const series = grouped.get(key) || [];
+    series.push({ x: typeof v.tick === "number" ? v.tick : series.length, y: value });
+    grouped.set(key, series);
+  }
+  const charts = [...grouped.entries()].slice(0, 6);
+  if (!charts.length) return '<div class="empty">Import records with metric, value and optional tick/entity/unit fields to create semantically grouped charts.</div>';
+  return charts.map(([key, points]) => {
+    points.sort((a,b) => a.x-b.x);
+    const width=620, height=150, pad=24;
+    const min=Math.min(...points.map(p=>p.y)), max=Math.max(...points.map(p=>p.y));
+    const span=max-min || 1;
+    const coords=points.map((p,i)=> {
+      const x=pad+(points.length<2?0:i/(points.length-1))*(width-pad*2);
+      const y=height-pad-((p.y-min)/span)*(height-pad*2);
+      return x.toFixed(1)+","+y.toFixed(1);
+    }).join(" ");
+    const [metric,entity,unit]=key.split("|");
+    return `<div class="chart-card"><div class="chart-title"><b>${esc(metric)}</b><span>${esc(entity)} · ${esc(unit)}</span></div><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(metric)} over simulation ticks"><line x1="${pad}" y1="${height-pad}" x2="${width-pad}" y2="${height-pad}" stroke="#304257"/><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${height-pad}" stroke="#304257"/><polyline points="${coords}" fill="none" stroke="#70c7b1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="${pad}" y="14" fill="#8b9bb0" font-size="10">${max.toFixed(2)}</text><text x="${pad}" y="${height-5}" fill="#8b9bb0" font-size="10">${min.toFixed(2)}</text></svg><small>Horizontal axis: simulation tick when supplied; otherwise observation order.</small></div>`;
+  }).join("");
+}
+
 function renderOverview() {
   const metrics = state.fields.filter(field => field.numericCount);
   $("#overview").innerHTML = `
@@ -37,7 +66,7 @@ function renderOverview() {
       <article class="metric"><span>Source files</span><strong>${state.sources.length}</strong></article>
       <article class="metric"><span>Import issues</span><strong>${state.errors.length}</strong></article>
     </div>
-    <div class="panel"><div class="panel-head"><div><h2>Numeric measurements</h2><p class="muted">Summary statistics derived from imported records.</p></div></div>
+    <div class="panel"><div class="panel-head"><div><h2>Measurement series</h2><p class="muted">Grouped by metric, entity and unit to avoid combining unlike measurements.</p></div></div><div class="chart-grid">${renderSeriesCharts()}</div></div><div class="panel"><div class="panel-head"><div><h2>Numeric measurements</h2><p class="muted">Summary statistics derived from imported records.</p></div></div>
     ${metrics.length ? metrics.map(field => `<div class="field-row"><div><strong>${esc(field.name)}</strong><small>${field.numericCount} numeric values</small></div><div class="field-stats"><span>min <b>${field.min}</b></span><span>mean <b>${field.mean.toFixed(3)}</b></span><span>max <b>${field.max}</b></span></div></div>`).join("") : '<div class="empty">Import simulation observations to populate measurements.</div>'}</div>
     <div class="panel"><div class="panel-head"><div><h2>Getting started</h2><p class="muted">Load a project definition and its simulation outputs.</p></div></div><div class="steps"><span>01 <b>Open a .monarch project</b></span><span>02 <b>Import JSON, CSV or NDJSON outputs</b></span><span>03 <b>Inspect normalized records and provenance</b></span><span>04 <b>Export a clean dataset</b></span></div></div>`;
   $("#import-overview").onclick = importData;
