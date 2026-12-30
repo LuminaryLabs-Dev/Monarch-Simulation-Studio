@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import core from "./data-core.js";
+import {obj} from "./mesh.mjs";
 import {run} from "./run.mjs";
 
 const root = await realpath(process.env.MONARCH_WORKSPACE || process.cwd());
@@ -35,6 +36,7 @@ async function summarizeDataset({ file, recordsPath }) {
 }
 
 const tools = [
+  {name:"monarch_mesh_obj",description:"Return an indexed Wavefront OBJ for an observed mesh ID and tick.",inputSchema:{type:"object",properties:{file:{type:"string"},mesh:{type:"string"},tick:{type:"integer",minimum:1}},required:["file","mesh"],additionalProperties:false}},
   { name:"monarch_run", description:"Run a prepared workspace .monarch or .nexus sequence and return its observation dataset.", inputSchema:{type:"object",properties:{file:{type:"string"}},required:["file"],additionalProperties:false}},
   { name: "monarch_workspace_list", description: "List files in the configured Monarch workspace.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "monarch_project_inspect", description: "Read and inspect a JSON .monarch or .nexus project file. Does not execute project content.", inputSchema: { type: "object", properties: { file: { type: "string" } }, required: ["file"], additionalProperties: false } },
@@ -42,7 +44,13 @@ const tools = [
 ];
 
 async function callTool(name, args) {
-  if (name === "monarch_run") return run({fileName:path.basename(args.file),content:await readText(args.file)});
+  if (name === "monarch_run" || name === "monarch_mesh_obj") {
+    const data=await run({fileName:path.basename(args.file),content:await readText(args.file)});
+    if (name==="monarch_run") return data;
+    const mesh=data.meshes?.find(m=>m.id===args.mesh && m.tick===(args.tick??1));
+    if (!mesh) throw Error("No matching mesh and tick");
+    return {fileName:mesh.id+"-"+mesh.tick+".obj",content:obj(mesh)};
+  }
   if (name === "monarch_workspace_list") return listWorkspace();
   if (name === "monarch_project_inspect") return inspectProject(args);
   if (name === "monarch_dataset_summarize") return summarizeDataset(args);

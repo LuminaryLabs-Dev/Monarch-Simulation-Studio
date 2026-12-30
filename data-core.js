@@ -104,7 +104,7 @@ function buildDataset(files,recordsPath) {
       if (saved && files.length===1) {
         if (!Array.isArray(saved.sources) || !saved.records.every(r=>r.values && typeof r.values==="object" && typeof r.contentHash==="string"))
           throw Error("Invalid observation records");
-        return dataset(saved.records,saved.sources,saved.errors,{project:saved.project,reproducibility:saved.reproducibility});
+        return dataset(saved.records,saved.sources,saved.errors,{project:saved.project,reproducibility:saved.reproducibility,...(saved.meshes?{meshes:saved.meshes}:{})});
       }
       const source=sourceOf(file);
       sources.push(source);

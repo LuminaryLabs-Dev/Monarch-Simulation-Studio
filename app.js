@@ -1,5 +1,8 @@
 import core from "./data-core.js";
 import {project,run} from "./run.mjs";
+import {preview} from "./preview.js";
+import {obj,vertexColors} from "./mesh.mjs";
+import buildings from "./examples/procedural_buildings.monarch";
 import primes from "./examples/prime_number_gen.monarch";
 import mill from "./examples/watermill.monarch";
 
@@ -7,7 +10,7 @@ const $=id=>document.getElementById(id);
 const format=n=>n.toLocaleString("en-US",{maximumFractionDigits:4});
 const label=s=>s.replace(/([a-z])([A-Z])/g,"$1 $2").replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 const state={file:null,data:null,tab:0,page:0,series:[]};
-const examples=[{fileName:"prime_number_gen.monarch",content:primes},{fileName:"watermill.monarch",content:mill}];
+const builtins=[{fileName:"prime_number_gen.monarch",content:primes},{fileName:"watermill.monarch",content:mill},{fileName:"procedural_buildings.monarch",content:buildings}];
 const tabs=[...document.querySelectorAll("nav button")];
 const pageSize=50;
 
@@ -16,10 +19,10 @@ function status(text,error=false) {
   $("status").classList.toggle("error",error);
 }
 function save(fileName,value) {
-  const content=JSON.stringify(value,null,2);
+  const content=typeof value==="string"?value:JSON.stringify(value,null,2);
   if (window.monarchHost) return window.monarchHost.saveExport({fileName,content});
   const link=document.createElement("a");
-  link.href=URL.createObjectURL(new Blob([content],{type:"application/json"}));
+  link.href=URL.createObjectURL(new Blob([content],{type:fileName.endsWith(".obj")?"text/plain":"application/json"}));
   link.download=fileName;
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
@@ -41,11 +44,12 @@ $("file").onchange=async ({target})=>{
   if (data.reproducibility?.sourceText) {
     const file={fileName:data.project.fileName,content:data.reproducibility.sourceText};
     const replay=await run(file);
-    for (const key of ["records","reproducibility"])
+    for (const key of ["records","reproducibility","meshes"])
       if (JSON.stringify(data[key])!==JSON.stringify(replay[key])) throw Error("Saved run differs from replay");
     load(file);
     show(replay,"Saved run verified");
-  } else show(data,"Imported data");
+  } else if (data.meshes) throw Error("Mesh import requires a replayable project");
+  else show(data,"Imported data");
 };
 $("save").onclick=()=>save(state.file.fileName.replace(/\.[^.]+$/,"")+".monarch",current());
 $("export").onclick=()=>save("monarch-export.json",state.data);
@@ -62,9 +66,10 @@ function load(file) {
   const doc=project(file).document;
   if (!doc.steps.every(s=>s && typeof s.id==="string" && typeof s.use==="string")) throw Error("Invalid project steps");
   state.file=file;
-  if (!examples.includes(file)) examples[2]=file;
+  const examples=builtins.includes(file)?builtins:[...builtins,file];
   $("projects").replaceChildren(...examples.map(f=>new Option(f.fileName)));
   $("projects").selectedIndex=examples.indexOf(file);
+  $("projects").onchange=()=>load(examples[$("projects").selectedIndex]);
   for (const [group,id] of [["defaults","inputs"],["run","settings"]]) {
     const box=$(id);
     box.replaceChildren();
@@ -78,6 +83,7 @@ function load(file) {
       box.append(field);
     }
   }
+  $("count").textContent=doc.steps.length+" operations";
   $("steps").replaceChildren(...doc.steps.map(step=>{
     const li=document.createElement("li");
     li.textContent=step.id+" · "+step.use;
@@ -86,7 +92,6 @@ function load(file) {
   $("source").textContent=JSON.stringify(doc,null,2);
   show(core.buildDataset([]),"Ready to run");
 }
-$("projects").onchange=()=>load(examples[$("projects").selectedIndex]);
 document.querySelector("aside").oninput=e=>{
   if (e.target.tagName!=="INPUT") return;
   show(core.buildDataset([]),"Settings changed");
@@ -97,14 +102,30 @@ async function execute(replay=false) {
   const doc=current(), file=state.file;
   const content=JSON.stringify(doc)===JSON.stringify(JSON.parse(file.content))?file.content:JSON.stringify(doc,null,2);
   const result=await run({fileName:file.fileName,content});
-  if (replay && previous.observationsHash!==result.reproducibility.observationsHash)
+  if (replay && ["observationsHash","meshHash"].some(key=>previous[key]!==result.reproducibility[key]))
     throw Error("Replay mismatch. Original retained.");
-  show(result,(replay?"Replay matched":"Run complete")+" · "+doc.run.ticks+" ticks");
+  show(result,(replay?"Replay matched":"Run complete")+" · "+doc.run.ticks+(doc.run.ticks===1?" tick":" ticks"));
 }
 $("run").onclick=()=>execute();
 $("replay").onclick=()=>execute(true);
 window.onunhandledrejection=e=>{e.preventDefault();status(e.reason.message,true)};
 
+const selected=()=>state.data.meshes[$("model").selectedIndex];
+$("obj").onclick=()=>{
+  const mesh=selected();
+  return save(mesh.id+"-"+mesh.tick+".obj",obj(mesh));
+};
+$("model").onchange=()=>{
+  state.dispose?.();
+  const mesh=selected();
+  state.dispose=preview($("scene"),{...mesh,colors:vertexColors(mesh)});
+  $("stats").textContent=[format(mesh.positions.length/3)+" vertices",format(mesh.indices.length/3)+" triangles",
+    mesh.bounds.size.map(format).join(" × ")+" m"].join(" · ");
+};
+$("toggle").onclick=()=>{
+  $("plot").hidden=!$("plot").hidden;
+  $("toggle").textContent=$("plot").hidden?"Compare measurements":"Hide comparison";
+};
 function show(data,message) {
   state.data=data;
   $("title").textContent=data.project?.name || data.sources[0]?.fileName || "No results yet";
@@ -116,12 +137,24 @@ function show(data,message) {
   const groups=new Map();
   for (const {values:v} of data.records) {
     if (!Number.isFinite(v.value)) continue;
-    const key=JSON.stringify([v.metric??v.measurement??"Value",v.entity,v.unit]);
+    const key=JSON.stringify([v.metric??v.measurement??"Value",v.mesh?"mesh":v.entity,v.unit]);
     if (!groups.has(key)) groups.set(key,[]);
     groups.get(key).push(v);
   }
   state.series=[...groups.values()];
-  $("plot").hidden=!groups.size;
+  state.dispose?.();
+  state.dispose=null;
+  const meshes=data.meshes??[];
+  if (meshes.length) $("total").textContent=meshes.length+" meshes · "+$("total").textContent;
+  $("viewer").hidden=$("toggle").hidden=!meshes.length;
+  $("plot").hidden=!groups.size || !!meshes.length;
+  $("toggle").textContent="Compare measurements";
+  if (meshes.length) {
+    const selectedIndex=$("model").selectedIndex;
+    $("model").replaceChildren(...meshes.map(m=>new Option(m.entity+(data.reproducibility.ticks>1?" · Tick "+m.tick:""))));
+    $("model").selectedIndex=Math.max(0,Math.min(selectedIndex,meshes.length-1));
+    $("model").onchange();
+  }
   $("metric").replaceChildren(...Array.from(groups.keys(),k=>new Option(JSON.parse(k).filter(Boolean).join(" · "))));
   selectSeries();
   table(0,0);
@@ -158,13 +191,13 @@ $("next").onclick=()=>table(state.tab,state.page+1);
 
 function selectSeries() {
   const rows=state.series[$("metric").selectedIndex]??[];
-  $("mode").value=rows.every(v=>Number.isFinite(v.tick)) && new Set(rows.map(v=>v.tick)).size<rows.length?"count":"values";
+  $("mode").value=!state.data.meshes && rows.every(v=>Number.isFinite(v.tick)) && new Set(rows.map(v=>v.tick)).size<rows.length?"count":"values";
   $("mode").disabled=!rows.every(v=>Number.isFinite(v.tick));
   plot();
 }
 function plot() {
   const rows=state.series[$("metric").selectedIndex];
-  if (!rows) return;
+  if (!rows || $("plot").hidden) return;
   const counts=new Map();
   for (const v of rows) counts.set(v.tick,(counts.get(v.tick)??0)+1);
   const count=$("mode").value==="count", indexed=counts.size<rows.length || $("mode").disabled;
@@ -190,5 +223,6 @@ function plot() {
 $("metric").onchange=selectSeries;
 $("mode").onchange=plot;
 new ResizeObserver(plot).observe($("chart"));
-load(examples[0]);
+const requested=new URLSearchParams(location.search).get("project");
+load(builtins.find(f=>f.fileName===requested)??builtins[0]);
 execute();

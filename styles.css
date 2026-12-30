@@ -51,3 +51,12 @@ aside section,article{padding:16px}header{padding:0 12px;gap:6px}header span{dis
 article>.row{flex-wrap:wrap}nav{gap:0}button{padding:8px}#pages{margin:4px 0}
 }
 @media(max-width:540px){aside{display:block}header svg{width:20px}strong{font-size:14px}#metric{max-width:53%}}
+[hidden]{display:none!important}
+#viewer{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 16px;margin-bottom:12px}
+#scene{display:block;width:100%;height:clamp(320px,48vh,550px);touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+#viewer .row{flex-wrap:wrap}
+#model{max-width:100%}
+#toggle{margin-bottom:12px}
+#steps{overflow-wrap:anywhere}
+aside details:last-of-type{margin-bottom:20px}

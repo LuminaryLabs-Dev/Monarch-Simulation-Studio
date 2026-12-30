@@ -23,10 +23,10 @@ function createWindow() {
 }
 
 ipcMain.handle("monarch:save-export", async (_event, payload) => {
-  if (!payload || typeof payload.content !== "string") throw new Error("Invalid export payload");
+  if (!payload || typeof payload.content !== "string" || typeof payload.fileName !== "string" || !/\.(obj|json|monarch)$/.test(payload.fileName)) throw new Error("Invalid export payload");
   const result = await dialog.showSaveDialog(mainWindow, {
     defaultPath: path.basename(payload.fileName),
-    filters: [{ name: "Studio files", extensions: [payload.fileName.endsWith(".monarch") ? "monarch" : "json"] }]
+    filters: [{ name: "Studio files", extensions: [path.extname(payload.fileName).slice(1)] }]
   });
   if (result.canceled || !result.filePath) return null;
   await fs.writeFile(result.filePath, payload.content, "utf8");

@@ -1,0 +1,29 @@
+{
+  "id":"procedural_buildings", "name":"Procedural buildings", "version":"1",
+  "inputs":{"seed":"string","scale":"number","detail":"number"},
+  "defaults":{"scale":1,"detail":2},
+  "run":{"ticks":1,"seed":42},
+  "steps":[
+    {"id":"pavilion","use":"building.pavilion","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":3}},
+    {"id":"cabin","use":"building.cabin","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":4,"levels":1}},
+    {"id":"terrace","use":"building.terrace","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":4,"levels":2}},
+    {"id":"workshop","use":"building.workshop","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":4}},
+    {"id":"apartments","use":"building.apartments","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":4,"levels":5}},
+    {"id":"courtyard","use":"building.courtyard","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":4,"levels":3}},
+    {"id":"station","use":"building.station","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":5}},
+    {"id":"tower","use":"building.tower","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":3,"levels":4}},
+    {"id":"skybridge","use":"building.skybridge","version":"1","bind":{"seed":"input.seed","scale":"input.scale","detail":"input.detail"},"config":{"bays":4,"levels":5}}
+  ],
+  "outputs":{"pavilion":"pavilion.mesh","cabin":"cabin.mesh","terrace":"terrace.mesh","workshop":"workshop.mesh","apartments":"apartments.mesh","courtyard":"courtyard.mesh","station":"station.mesh","tower":"tower.mesh","skybridge":"skybridge.mesh"},
+  "observe":{
+    "pavilion":{"kind":"mesh","entity":"Park pavilion"},
+    "cabin":{"kind":"mesh","entity":"Gabled cabin"},
+    "terrace":{"kind":"mesh","entity":"Terraced homes"},
+    "workshop":{"kind":"mesh","entity":"Sawtooth workshop"},
+    "apartments":{"kind":"mesh","entity":"Balcony apartments"},
+    "courtyard":{"kind":"mesh","entity":"Courtyard gallery"},
+    "station":{"kind":"mesh","entity":"Rail station"},
+    "tower":{"kind":"mesh","entity":"Setback tower"},
+    "skybridge":{"kind":"mesh","entity":"Skybridge complex"}
+  }
+}

@@ -22,7 +22,7 @@
     <section>
       <h2><i>02</i>Execute</h2>
       <div id="settings"></div>
-      <ol id="steps"></ol>
+      <details><summary id="count">Operations</summary><ol id="steps"></ol></details>
       <div class="row"><button id="run" class="primary">▷ &nbsp; Run</button><button id="replay">↻ &nbsp; Replay</button></div>
       <p id="status" role="status"></p>
     </section>
@@ -30,6 +30,12 @@
   <article>
     <div class="row"><h2><i>03</i>Data</h2><button id="export">↓ &nbsp; Export JSON</button></div>
     <div class="row"><h1 id="title"></h1><span id="total"></span></div>
+    <section id="viewer" hidden>
+      <div class="row"><select id="model" aria-label="Mesh"></select><button id="obj">↓ &nbsp; Export OBJ</button></div>
+      <canvas id="scene" aria-label="3D mesh. Drag to orbit, scroll to zoom, double click to reset."></canvas>
+      <div class="row"><span id="stats"></span><span>Drag to orbit · Scroll to zoom</span></div>
+    </section>
+    <button id="toggle" hidden>Compare measurements</button>
     <section id="plot">
       <div class="row"><select aria-label="Measurement" id="metric"></select><select id="mode" aria-label="Graph"><option value="values">Values</option><option value="count">Count per tick</option></select></div>
       <svg id="chart" role="img"></svg>
